@@ -332,6 +332,89 @@ const sha = async (days) => {
   eq('label: Rome above its line, anchored at the end', [rl.anchor, rl.y], ['end', -41.9 - fs * 0.7]);
   eq('label: New York below its line, anchored at the start', [nl.anchor, nl.y], ['start', -40.7 + fs * 1.3]);
   eq('label: the box spans the text from the anchor', [rl.box[2], nl.box[0], Math.round(rl.box[2] - rl.box[0])], [rv.ax, rv.bx, Math.round(0.6 * fs * 'A 41.9°N'.length)]);
+  // --- labelAt's anchor and box, swept (2026-12-01) ------------------------------------
+  // Only the one Rome/New York pair above checked these, so seven mutations of the anchor
+  // thresholds and the box arithmetic scored clean: the anchor's `<`/`>` both ways, the
+  // 0.75 term's sign, `cx - tw` for an end label, `tw / 2` for a middle one, and both of
+  // the box's vertical offsets. The box is what the magnifier dodges, so a wrong one puts
+  // the box over a name.
+  {
+    const seen = new Set();
+    const bad = [];
+    for (const c of [{ name: 'Rome', country: 'IT', lat: 41.9, lon: 12.5 },
+      { name: 'Sydney', country: 'AU', lat: -33.9, lon: 151.2 },
+      { name: 'Reykjavik-Hafnarfjordur', country: 'IS', lat: 64.1, lon: -21.9 }]) {
+      const v = L.mapView(c, { name: 'Far', country: 'ZZ', lat: c.lat + 20, lon: c.lon + 60 });
+      const fs = v.w / 26, tw = 0.6 * fs * `${c.name} ${L.fmtLat(c.lat)}`.length;
+      for (let f = 0; f <= 1.0001; f += 1 / 64) {
+        for (const isNorth of [true, false]) {
+          const cx = v.x + v.w * f, g = L.labelAt(c, cx, isNorth, v);
+          const want = f < 0.25 ? 'start' : f > 0.75 ? 'end' : 'middle';
+          seen.add(g.anchor);
+          // the anchor follows where the city sits across the window
+          if (g.anchor !== want && Math.abs(f - 0.25) > 1e-12 && Math.abs(f - 0.75) > 1e-12) bad.push(['anchor', c.name, f, g.anchor, want]);
+          // the box brackets the text: it starts at cx for a start anchor, ends at cx for an
+          // end one, and is centred on cx in the middle — and is tw wide either way
+          const x0 = g.anchor === 'start' ? cx : g.anchor === 'end' ? cx - tw : cx - tw / 2;
+          if (g.box[0] !== x0 || g.box[2] !== x0 + tw) bad.push(['box x', c.name, f, g.anchor, g.box.slice(0, 3)]);
+          // and it reaches 0.8 em above the baseline and 0.2 em below it
+          if (g.box[1] !== g.y - fs * 0.8 || g.box[3] !== g.y + fs * 0.2) bad.push(['box y', c.name, f, g.box[1], g.box[3]]);
+          if (g.fs !== fs || g.x !== cx) bad.push(['fs/x', c.name, f, g.fs, g.x]);
+        }
+      }
+    }
+    eq('label: the anchor and box follow the city across the window', [bad.length, bad.slice(0, 4)], [0, []]);
+    eq('label: the sweep reaches all three anchors', [...seen].sort(), ['end', 'middle', 'start']);
+    // the thresholds are strict both ways: dead on a quarter line the label is 'middle'
+    const qv = L.mapView(A, B);
+    eq('label: exactly on the quarter lines the anchor is middle',
+      [0.25, 0.75].map((f) => L.labelAt(A, qv.x + qv.w * f, true, qv).anchor), ['middle', 'middle']);
+  }
+
+  // --- which side the magnifier takes (2026-12-01) --------------------------------------
+  // `sideX` reads whether the city whose label shares the box's half sits right of the
+  // window's centre; the box then goes to the other side. Only the Honolulu/Jeddah pair
+  // checked it, so moving the centre line (`v.x + v.w / 2` -> `-`, and `/ 2` -> `/ 3`)
+  // scored clean. Both halves and both sides, as four pairs:
+  for (const [lat, lon, dlon, what] of [[41.9, -120, 9, 'north hemisphere, west'], [41.9, 111, 9, 'north hemisphere, east'],
+    [-41.9, -120, 9, 'south hemisphere, west'], [-41.9, 111, 9, 'south hemisphere, east']]) {
+    const a = { name: 'Aa', country: 'X', lat, lon }, b = { name: 'Bb', country: 'Y', lat: lat + 0.2, lon: lon + dlon };
+    const v = L.mapView(a, b), q = L.insetView(a, b, v);
+    const top = q.y < v.y + v.h / 2;
+    // the label sharing the box's half: the north city's sits above its line, the south
+    // city's hangs below, so the top half is shared by the north city
+    const nx = a.lat >= b.lat ? v.ax : v.bx, sx = a.lat >= b.lat ? v.bx : v.ax;
+    const shares = top ? nx : sx;
+    ok(`inset: the box takes the side away from the label sharing its half (${what})`,
+      (shares > v.x + v.w / 2) === (q.x < v.x + v.w / 2), JSON.stringify({ v, q, top, shares }));
+  }
+
+  // A pair framed across the dateline whose window runs just past 180: it must NOT be
+  // pulled back inside, or the two cities stop facing each other over the Pacific. `hi`
+  // here is 180.5, so `hi <= 180` and `hi <= 181` disagree.
+  {
+    const d1 = { name: 'D1', country: 'X', lat: 10, lon: 1 }, d2 = { name: 'D2', country: 'Y', lat: 20, lon: -179.5 };
+    const dv = L.mapView(d1, d2);
+    eq('map: the pair framed across the dateline puts hi just past 180', Math.max(dv.ax, dv.bx), 180.5);
+    // unclamped: (1 + 180.5) / 2 - 219.5 / 2. Clamping it (as `hi <= 181` would) drags the
+    // window to -39.5 and the two cities stop facing each other over the Pacific.
+    eq('map: a window running past 180 is left unclamped', dv.x, -19);
+  }
+
+  // Two cities at the SAME latitude: the pair's midpoint lands exactly on the window's
+  // vertical centre, which is the one input that tells `>` from `>=` in `top`. "Lines in
+  // the lower half" is strict, so a dead-centre pair is not in the lower half and the box
+  // goes to the bottom. (lat -41 twice, 9° apart: mid 41 === v.y + v.h/2 exactly.)
+  const e1 = { name: 'Alpha', country: 'X', lat: -41, lon: -120 }, e2 = { name: 'Beta', country: 'X', lat: -41, lon: -111 };
+  const ev = L.mapView(e1, e2), ez = L.insetView(e1, e2, ev);
+  eq('inset: a dead-centre pair sits exactly on the window centre', (-e1.lat - e2.lat) / 2, ev.y + ev.h / 2);
+  ok('inset: and its box goes to the bottom, not the top', ez && ez.y > ev.y + ev.h / 2, JSON.stringify([ev, ez]));
+  // Equal latitudes also decide `nA`, and it breaks the tie the way northIndex does: the
+  // FIRST city is the north one. So the label sharing the bottom half is Beta's, east of
+  // the window's centre, and the box goes west. Reading it as `a.lat > b.lat` makes Alpha
+  // the south city and sends the box to the other side.
+  eq('inset: equal latitudes make the first city the north one, as northIndex does',
+    [L.northIndex(e1, e2), ez.x], [0, ev.x + ev.w * 0.02]);
   // a pair in the southern hemisphere near the bottom clamp: lines low, box at the top
   const s1 = { name: 'S1', lat: -80.2, lon: -68.3 }, s2 = { name: 'S2', lat: -80, lon: 10 };
   const sv = L.mapView(s1, s2), sz = L.insetView(s1, s2, sv);
@@ -340,12 +423,24 @@ const sha = async (days) => {
   // 6 px without a box, and no box over either city or the label that shares its half
   // (labels as app.js places them: fs = w/26, ~0.6 fs per character, anchored by position)
   let bare = 0, hits = [], boxes = 0, d = '2026-11-23';
+  // where each box sits, so the two assertions below cannot pass vacuously
+  const sides = { left: 0, right: 0, top: 0, bottom: 0 }, outside = [], offpad = [];
   for (let n = 0; n < 365; n++, d = L.nextDay(d)) {
     const p = L.poolFor(W.cities, d), C = p.map(L.city);
     for (const [i, j] of L.pairsFor(p, d)) {
       const a = C[i], b = C[j], m = L.mapView(a, b), q = L.insetView(a, b, m);
       if (!q) { if (Math.abs(a.lat - b.lat) * 350 / m.w < 6) bare++; continue; }
       boxes++;
+      // The box is pad in from the two edges of the corner it took. Until 2026-12-01 only
+      // the one hand-written Honolulu/Jeddah pair was checked for this, and the year sweep
+      // below asked only that a box cover no city or label — which a box shoved clean OUT
+      // of the window satisfies too. Four mutations of `place`'s arithmetic (the right
+      // edge's `v.x + v.w - pad - w` three ways, the top's `v.y + pad`) scored clean there.
+      const pad = m.w * 0.02;
+      const atX = q.x === m.x + pad ? 'left' : q.x === m.x + m.w - pad - q.w ? 'right' : null;
+      const atY = q.y === m.y + pad ? 'top' : q.y === m.y + m.h - pad - q.h ? 'bottom' : null;
+      if (atX && atY) { sides[atX]++; sides[atY]++; } else offpad.push([d, a.name, b.name, atX, atY]);
+      if (q.x < m.x || q.y < m.y || q.x + q.w > m.x + m.w || q.y + q.h > m.y + m.h) outside.push([d, a.name, b.name, q.x, q.y]);
       const north = L.northIndex(a, b), over = ([x0, y0, x1, y1]) => x1 > q.x && x0 < q.x + q.w && y1 > q.y && y0 < q.y + q.h;
       [[a, m.ax, 0], [b, m.bx, 1]].forEach(([c, cx, k]) => {
         const cy = -c.lat, r = m.w / 110;
@@ -357,6 +452,15 @@ const sha = async (days) => {
   eq('inset: no round of the year leaves two lines under 6 px apart without a box', bare, 0);
   ok('inset: the year has boxes to check', boxes > 1000, `boxes ${boxes}`);
   eq('inset: no box of the year covers a city or its label', [hits.length, hits.slice(0, 5)], [0, []]);
+  eq('inset: every box of the year is pad in from the two edges of its corner', [offpad.length, offpad.slice(0, 5)], [0, []]);
+  eq('inset: no box of the year falls outside the map window', [outside.length, outside.slice(0, 5)], [0, []]);
+  // and the year really does use both sides and both halves, or the two checks above would
+  // hold for an untaken branch: corners 2 and 4 of the preference list never win on real
+  // data (measured 2026-12-01: 3056 boxes at corner 1, 33 at corner 3, 0 at 2 or 4, and the
+  // `|| place(corners[0])` fallback never fires), so the top/bottom split is the one that
+  // exercises `place`'s y and the left/right split its x.
+  ok('inset: the year puts boxes against both side edges and both halves',
+    sides.left > 0 && sides.right > 0 && sides.top > 0 && sides.bottom > 0, JSON.stringify(sides));
 }
 
 console.log(`${fail ? 'FAIL' : 'ok'} north-logic: ${pass} passed, ${fail} failed`);
