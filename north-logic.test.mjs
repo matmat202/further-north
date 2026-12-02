@@ -329,6 +329,25 @@ const sha = async (days) => {
   // Rome/New York, 1.2° on a 126°-wide map, is 3 px apart at phone width: it gets one too
   ok('inset: Rome/New York (3 px apart on a phone) gets one', L.insetView(A, B) !== null);
   ok('inset: none for a wide gap', L.insetView({ lat: 50, lon: 0 }, { lat: 35, lon: 60 }) === null);
+  // When NO corner is clear the box still has to go somewhere, and `|| place(corners[0])`
+  // says: back to the first preference. Nothing exercised that -- instrumenting the search
+  // on 2026-12-02 showed corner 0 clear on all 4,536 synthetic pairs and on 3,060 of the
+  // 3,093 real ones, corner 2 taking the other 33, and the fallback never running at all,
+  // so `corners[0]` read as `corners[1]` survived. Two long names on a narrow 70° map block
+  // every corner; the expected position is computed from the view rather than pinned as a
+  // number, so it states the RULE (first preference: the half away from the lines, the side
+  // away from the label sharing it) instead of today's arithmetic.
+  {
+    const LONG = 'Sault Ste. Marie Ontario';
+    const fa = { name: LONG, country: 'US', lat: -67, lon: -175 };
+    const fb = { name: LONG, country: 'US', lat: -66.3, lon: -174.7 };
+    const fv = L.mapView(fa, fb), fz = L.insetView(fa, fb, fv);
+    const pad = fv.w * 0.02, bw = fv.w * 0.32, bh = fv.h * 0.34;
+    ok('inset: two long names on a narrow map still get a box', fz !== null, JSON.stringify(fv));
+    ok('inset: with no corner clear it falls back to the first preference, not the second',
+      Math.abs(fz.x - (fv.x + fv.w - pad - bw)) < 1e-9 && Math.abs(fz.y - (fv.y + fv.h - pad - bh)) < 1e-9,
+      JSON.stringify([fv, fz]));
+  }
   ok('inset: the north line is drawn above the south one', z.yn < z.ys, JSON.stringify(z));
   ok('inset: the lines are pulled apart to INSET_SPREAD of the box', Math.abs((z.ys - z.yn) - L.INSET_SPREAD * z.h) < 1e-9);
   eq('inset: k is the magnification', z.k, Math.round((z.ys - z.yn) / 0.18));
