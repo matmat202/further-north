@@ -131,6 +131,16 @@ export function missedDay(from, done) {
   return null;
 }
 
+// A page left open past midnight (a phone tab restored the next morning) still holds
+// yesterday's ten, labelled as today's. On return: 'switch' to today's ten when yesterday's
+// was untouched or already scored; 'finish' — let them end it — when a round is in hand;
+// null when nothing is stale. Practice and ?day= tens never roll over.
+export function rollover(g, today) {
+  if (g.practice || g.past || g.day >= today) return null;
+  const mid = g.showing != null || (g.picks > 0 && g.picks < g.n);
+  return mid ? 'finish' : 'switch';
+}
+
 export function shareText(day, marks) {
   const score = marks.filter(Boolean).length;
   return `Further North ${day}: ${score}/${marks.length}\n${marks.map((m) => (m ? '🟩' : '🟥')).join('')}`;

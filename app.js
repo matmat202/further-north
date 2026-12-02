@@ -147,12 +147,15 @@ function mapSvg(a, b) {
 
 function drawEnd() {
   const m = marks(), score = m.filter(Boolean).length;
-  $('endday').textContent = game.practice ? 'Practice ten' : `${game.past ? 'Earlier' : 'Today\'s'} ten · ${game.day}`;
+  // finished after midnight: yesterday's ten, still saved and counted, but no longer today's
+  const late = !game.practice && !game.past && game.day < L.dayKey();
+  $('endday').textContent = game.practice ? 'Practice ten' : `${game.past ? 'Earlier' : late ? 'Yesterday\'s' : 'Today\'s'} ten · ${game.day}`;
   $('score').textContent = `${score} / ${m.length}`;
   const s = L.streak(store.get('fn:days', []), game.day);
   $('streak').textContent = game.practice ? 'Practice rounds do not count toward your streak.'
     : game.past ? 'Earlier days do not count toward your streak.'
-    : `${s === 1 ? 'First day of a streak' : `${s}-day streak`}. A new ten tomorrow.`;
+    : `${s === 1 ? 'First day of a streak' : `${s}-day streak`}. ${late ? 'Today\'s ten is ready.' : 'A new ten tomorrow.'}`;
+  if (late) $('daily').hidden = false;
   $('share').hidden = game.practice;
   drawRecord(score);
   const miss = game.practice ? null : L.missedDay(game.day, (k) => store.get('fn:' + k, []).length >= game.pairs.length);
@@ -231,6 +234,17 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault(); next();
   }
 });
+
+// Coming back to a tab left open overnight: deal today's ten rather than show yesterday's
+// as today's. A ten in progress is left to finish; its end screen then offers today's.
+function freshen() {
+  if (!game || document.visibilityState === 'hidden') return;
+  const r = L.rollover({ ...game, picks: game.picks.length, n: game.pairs.length }, L.dayKey());
+  if (r === 'switch') start(false);
+}
+document.addEventListener('visibilitychange', freshen);
+window.addEventListener('pageshow', freshen);
+window.addEventListener('focus', freshen);
 
 fetch('data/world.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((w) => {
   W = w;

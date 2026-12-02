@@ -74,6 +74,20 @@ eq('missedDay skips played days', L.missedDay('2026-10-30', (d) => played.has(d)
 eq('missedDay is yesterday when unplayed', L.missedDay('2026-10-30', () => false), '2026-10-29');
 eq('missedDay stops at the first day', [L.missedDay('2026-10-30', () => true), L.missedDay(L.FIRST_DAY, () => false)], [null, null]);
 
+{ // a tab left open past midnight (2026-12-01)
+  const g = (o) => ({ practice: false, past: false, day: '2026-11-30', picks: 0, n: 10, showing: null, ...o });
+  const T = '2026-12-01';
+  eq('rollover: an untouched ten from yesterday switches', L.rollover(g({}), T), 'switch');
+  eq('rollover: a scored ten from yesterday switches', L.rollover(g({ picks: 10 }), T), 'switch');
+  eq('rollover: a ten in progress is finished first', L.rollover(g({ picks: 4 }), T), 'finish');
+  eq('rollover: one pick in is in progress', L.rollover(g({ picks: 1 }), T), 'finish');
+  eq('rollover: the last answer still on screen is finished first', L.rollover(g({ picks: 10, showing: 9 }), T), 'finish');
+  eq('rollover: the first answer on screen is finished first', L.rollover(g({ picks: 1, showing: 0 }), T), 'finish');
+  eq('rollover: today is not stale', [L.rollover(g({ day: T }), T), L.rollover(g({ day: T, picks: 10 }), T)], [null, null]);
+  eq('rollover: practice and earlier days never roll', [L.rollover(g({ practice: true }), T), L.rollover(g({ past: true }), T)], [null, null]);
+  eq('rollover: across a month and a year', [L.rollover(g({ day: '2026-12-31' }), '2027-01-01'), L.rollover(g({ day: '2026-09-30' }), '2026-10-01')], ['switch', 'switch']);
+}
+
 // --- the shipped data, against GeoNames ------------------------------------------------
 const here = fileURLToPath(new URL('.', import.meta.url));
 const W = JSON.parse(readFileSync(process.env.WORLD || here + 'data/world.json', 'utf8'));
