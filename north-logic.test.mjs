@@ -545,5 +545,91 @@ const sha = async (days) => {
   ok('equator: the year uses the spot below the line too', below > 0, `below ${below}`);
 }
 
+// --- the equator label's boundaries (2026-12-03) -------------------------------------------
+// The block above tests equatorLabel over a year of real tens, and a year never lands on a
+// boundary: bin/mutwatch found FOURTEEN survivors inside the function the day after it
+// shipped, every one of them a comparison or a constant that only decides something when an
+// edge falls exactly on another edge. They first read "same" only because the equivalence
+// sweep did not reach the function at all; once it did, all fourteen came back DIFFERS --
+// real gaps, not equivalents. Each test below is the one input that settles one of them.
+// The expected geometry is worked out here from v.w with this file's own arithmetic rather
+// than asked of the module, so a changed fs, tw, pad or r parts the two.
+{
+  const W_ = 120, H_ = 60, X_ = -60;
+  const fs = W_ / 26 * 0.85, tw = 0.6 * fs * 7, pad = W_ * 0.015, r = W_ / 110;
+  const ey = -fs * 0.4;
+  const B0 = X_ + W_ - pad - tw, B1 = ey - fs * 0.8, B2 = X_ + W_ - pad, B3 = ey + fs * 0.2;
+  const city = (lat, name = 'A') => ({ name, country: 'X', lat, lon: 0 });
+  const far = city(-40, 'B');                       // parked well south, one-letter name
+  const EV = (y, ax = -30, bx = 30) => ({ x: X_, y, w: W_, h: H_, ax, bx });
+  const ROW1 = { x: B2, y: ey, anchor: 'end', fs, box: [B0, B1, B2, B3] };
+
+  // The plain answer: the right end of the window, one line above the line. This alone
+  // settles `fs` (v.w / 26) and the box's own bottom edge (y + fs * 0.2), both of which
+  // are in the answer, so no map has to be drawn to see them change.
+  eq('equator: the first row is the window\'s right end, a line above the line', L.equatorLabel(city(20), far, EV(-30)), ROW1);
+
+  // In view, or not, decided on the edge itself. mapView cannot be asked for these three
+  // exactly -- they are written by hand for that reason.
+  eq('equator: the line exactly on the window\'s top edge is not in the map', L.equatorLabel(city(20), far, EV(0)), null);
+  eq('equator: the line exactly on the window\'s bottom edge is not in the map', L.equatorLabel(city(20), far, EV(-H_)), null);
+  eq('equator: a window that starts below the line gets no label', L.equatorLabel(city(20), far, EV(0.5)), null);
+
+  // The row has to fit the window, and a row whose top sits exactly ON the top edge fits.
+  eq('equator: a row touching the window\'s top edge still fits', L.equatorLabel(city(20), far, EV(B1)), ROW1);
+
+  // Touching is not overlapping: each of the four comparisons in the overlap test, with a
+  // city's dot placed so that one edge lands exactly on the Equator box's matching edge.
+  // `k1 < box[3]` needs its dot a little LEFT of the box, because an 'end'-anchored name
+  // ends at its city and would otherwise cover the row before the dot is ever consulted --
+  // which is what hid that one.
+  const ulp = (v, k) => { const f = new Float64Array(1); f[0] = v; const i = new BigInt64Array(f.buffer); i[0] += BigInt(k); return f[0]; };
+  const latTie = [...Array(13)].map((_, i) => ulp(-(B3 + r), i - 6)).find((l) => -l - r === B3);
+  ok('equator: the touching-dot fixture really touches, bit for bit', latTie !== undefined && -latTie - r === B3, String(latTie));
+  const mid = -(B1 + B3) / 2;
+  for (const [n, ax, lat] of [
+    ['its right edge on the box\'s left', B0 - r, mid],
+    ['its left edge on the box\'s right', B2 + r, mid],
+    ['its bottom edge on the box\'s top', (B0 + B2) / 2, -(B1 - r)],
+    ['its top edge on the box\'s bottom', B0 - r / 2, latTie],
+  ]) eq(`equator: a dot ${n} does not push the label`, L.equatorLabel(city(lat), far, { x: X_, y: -30, w: W_, h: H_, ax, bx: X_ + 1 }), ROW1);
+
+  // The dot's radius is v.w/110. A dot inside that radius of the row covers it; the same
+  // dot at v.w/111 would not, and the label would wrongly stay on top of the city.
+  const eps = (W_ / 110 - W_ / 111) / 2;
+  eq('equator: a dot inside the dot\'s own radius pushes the label to the other end',
+    L.equatorLabel(city(mid), far, { x: X_, y: -30, w: W_, h: H_, ax: B0 - r + eps, bx: X_ + 1 }),
+    { x: X_ + pad, y: ey, anchor: 'start', fs, box: [X_ + pad, B1, X_ + pad + tw, B3] });
+  eq('equator: the same dot a hair further out leaves it alone',
+    L.equatorLabel(city(mid), far, { x: X_, y: -30, w: W_, h: H_, ax: B0 - r - eps, bx: X_ + 1 }), ROW1);
+
+  // Two cities at the SAME latitude. `nA` is `a.lat >= b.lat`, so equal latitudes are the
+  // only input where it parts from `>`, and it decides which name hangs below its line --
+  // which is one of the boxes the label has to dodge.
+  {
+    const nm = 'Antananarivo', a = { name: nm, country: 'X', lat: -4, lon: -20 }, b = { name: nm, country: 'X', lat: -4, lon: 20 };
+    const v = L.mapView(a, b), w2 = v.w, f2 = w2 / 26 * 0.85, t2 = 0.6 * f2 * 7, p2 = w2 * 0.015, e2 = -f2 * 0.4;
+    eq('equator: two cities at the same latitude put the label at the right end',
+      L.equatorLabel(a, b, v), { x: v.x + w2 - p2, y: e2, anchor: 'end', fs: f2,
+        box: [v.x + w2 - p2 - t2, e2 - f2 * 0.8, v.x + w2 - p2, e2 + f2 * 0.2] });
+  }
+
+  // The second row, below the line, and the bottom edge that refuses it. Getting there at
+  // all needs the first row blocked at both ends, so both cities sit on the equator at the
+  // two edges of the window. Then the window's bottom is the only thing left to say no --
+  // and if it cannot, the name is drawn off the bottom of the map.
+  {
+    const b3r2 = fs * 1.1 + fs * 0.2;               // the second row's bottom edge
+    const EQ2 = (y, h) => ({ x: X_, y, w: W_, h, ax: X_ + W_ - 2, bx: X_ + 2 });
+    const on = city(0.02, 'A'), un = { name: 'B', country: 'X', lat: -0.02, lon: 50 };
+    // v.y = -b3r2 with v.h = 2 * b3r2 makes v.y + v.h exactly b3r2 (2x - x is exact)
+    eq('equator: the second row touching the window\'s bottom edge still fits',
+      L.equatorLabel(on, un, EQ2(-b3r2, 2 * b3r2)),
+      { x: B2, y: fs * 1.1, anchor: 'end', fs, box: [B0, fs * 1.1 - fs * 0.8, B2, b3r2] });
+    eq('equator: a second row that would fall off the bottom of the map is not drawn',
+      L.equatorLabel(on, un, EQ2(-H_ + 0.05, H_)), null);
+  }
+}
+
 console.log(`${fail ? 'FAIL' : 'ok'} north-logic: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
