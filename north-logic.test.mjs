@@ -496,5 +496,54 @@ const sha = async (days) => {
     sides.left > 0 && sides.right > 0 && sides.top > 0 && sides.bottom > 0, JSON.stringify(sides));
 }
 
+// --- the equator's name on its dotted line (2026-12-02) -----------------------------------
+{
+  const mgm = { name: 'Montgomery', country: 'US', lat: 32.37, lon: -86.3 }, nce = { name: 'Nice', country: 'FR', lat: 43.7, lon: 7.27 };
+  eq('equator: no label when the map does not reach it (Montgomery/Nice)', L.equatorLabel(mgm, nce), null);
+  // the equator half a degree below the window's bottom edge: the label's spot above the
+  // line is still inside the map, so only the in-view check keeps a name off a missing line
+  const e1 = { name: 'E1', country: 'X', lat: 20, lon: 0 }, e2 = { name: 'E2', country: 'Y', lat: 31, lon: 60 }, ev = L.mapView(e1, e2);
+  ok('equator: fixture puts it just below the window', Math.abs(ev.y + ev.h + 0.5) < 1e-9, JSON.stringify(ev));
+  eq('equator: no label when the line is just out of view', L.equatorLabel(e1, e2, ev), null);
+  const tip = { name: 'Tripoli', country: 'LY', lat: 32.89, lon: 13.19 }, hnl = { name: 'Honolulu', country: 'US', lat: 21.31, lon: -157.86 };
+  const tv = L.mapView(tip, hnl), te = L.equatorLabel(tip, hnl, tv);
+  ok('equator: labelled when the map shows it (Tripoli/Honolulu)', te !== null, JSON.stringify(tv));
+  ok('equator: the label sits on its line, just above it', te && te.y < 0 && te.y > -te.fs, JSON.stringify(te));
+  ok('equator: first choice is the right end', te && te.anchor === 'end' && Math.abs(te.x - (tv.x + tv.w * 0.985)) < 1e-9, JSON.stringify(te));
+  // Kampala sits 0.3° north of the equator; a pair putting it at the right end of the window
+  // takes that spot, and the label must move to the left end, not draw over the city
+  const kla = { name: 'Kampala', country: 'UG', lat: 0.32, lon: 32.58 }, lim = { name: 'Lima', country: 'PE', lat: -12.04, lon: -77.03 };
+  const kv = L.mapView(kla, lim), ke = L.equatorLabel(kla, lim, kv);
+  ok('equator: a city on the line pushes the label to the other end', ke && ke.anchor === 'start' && ke.x < kv.x + kv.w / 2, JSON.stringify({ kv, ke }));
+  // a magnifier sitting on the label's first spot pushes it too
+  const zt = { x: tv.x + tv.w * 0.6, y: -5, w: tv.w * 0.4, h: 10 }, tz = L.equatorLabel(tip, hnl, tv, zt);
+  ok('equator: the magnifier pushes the label off its box', tz && tz.anchor === 'start', JSON.stringify(tz));
+  // both ends of both sides blocked: no label rather than one drawn over something
+  ok('equator: nowhere clear means no label', L.equatorLabel(tip, hnl, tv, { x: tv.x, y: -20, w: tv.w, h: 40 }) === null);
+
+  // the coming year: every map that frames the equator, at phone width, gets the label
+  // inside the window and clear of both dots, both labels and the magnifier
+  let framed = 0, labelled = 0, below = 0, bad = [];
+  const over = (p, q) => p[2] > q[0] && p[0] < q[2] && p[3] > q[1] && p[1] < q[3];
+  for (let n = 0, d = '2026-12-02'; n < 365; n++, d = L.nextDay(d)) {
+    const p = L.poolFor(W.cities, d), C = p.map(L.city);
+    for (const [i, j] of L.pairsFor(p, d)) {
+      const a = C[i], b = C[j], v = L.mapView(a, b), z = L.insetView(a, b, v), e = L.equatorLabel(a, b, v, z);
+      if (v.y < 0 && v.y + v.h > 0) framed++;
+      if (!e) continue;
+      labelled++; if (e.y > 0) below++;
+      const r = v.w / 110, nA = a.lat >= b.lat;
+      const keep = [[a, v.ax, nA], [b, v.bx, !nA]].flatMap(([c, cx, nn]) => [[cx - r, -c.lat - r, cx + r, -c.lat + r], L.labelAt(c, cx, nn, v).box]);
+      if (z) keep.push([z.x, z.y, z.x + z.w, z.y + z.h]);
+      const inside = e.box[0] >= v.x && e.box[2] <= v.x + v.w && e.box[1] >= v.y && e.box[3] <= v.y + v.h;
+      if (!inside || keep.some((k) => over(k, e.box))) bad.push(`${d} ${a.name}/${b.name}`);
+    }
+  }
+  ok('equator: the year frames it often', framed > 1000, `framed ${framed}`);
+  ok('equator: nearly every framed map gets the label', labelled >= framed * 0.95, `${labelled} of ${framed}`);
+  eq('equator: no label of the year falls outside the map or over a city, label or magnifier', [bad.length, bad.slice(0, 5)], [0, []]);
+  ok('equator: the year uses the spot below the line too', below > 0, `below ${below}`);
+}
+
 console.log(`${fail ? 'FAIL' : 'ok'} north-logic: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

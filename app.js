@@ -142,6 +142,8 @@ function mapSvg(a, b) {
     add('text', { class: 'z', x: bxx + zs / 3, y: (z.yn + z.ys) / 2 + zs * 0.35, 'font-size': zs, 'stroke-width': zs / 5 }, L.gapKm(a, b));
     add('text', { class: 'z k', x: z.x + z.w - zs / 3, y: z.y + z.h - zs / 3, 'font-size': zs * 0.9, 'stroke-width': zs / 5, 'text-anchor': 'end' }, `zoom ×${z.k}`);
   }
+  const e = L.equatorLabel(a, b, { x, y, w, h, ax, bx }, z);
+  if (e) el('text', { class: 'eqt', x: e.x, y: e.y, 'font-size': e.fs, 'stroke-width': e.fs / 5, 'text-anchor': e.anchor }).textContent = 'Equator';
   return svg;
 }
 

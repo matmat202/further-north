@@ -229,6 +229,30 @@ export function labelAt(c, cx, isNorth, v) {
   return { x: cx, y, anchor, fs, box: [x0, y - fs * 0.8, x0 + tw, y + fs * 0.2] };
 }
 
+// The equator's name, on its dotted line (2026-12-02): about half of all rounds (1,738 of
+// a year's 3,650) frame the equator, and it drew as an unexplained dotted line. Tried at
+// each end of the line, above it then below, inside the window and clear of both dots,
+// both labels and the magnifier `z` if there is one; null when it is out of view or
+// nowhere fits (a city on the equator, Kampala or Quito, takes the spot it would use).
+export function equatorLabel(a, b, v = mapView(a, b), z = null) {
+  if (!(v.y < 0 && v.y + v.h > 0)) return null;
+  const fs = v.w / 26 * 0.85, tw = 0.6 * fs * 'Equator'.length, pad = v.w * 0.015, r = v.w / 110;
+  const nA = a.lat >= b.lat;
+  const keep = [[a, v.ax, nA], [b, v.bx, !nA]].flatMap(([c, cx, n]) =>
+    [[cx - r, -c.lat - r, cx + r, -c.lat + r], labelAt(c, cx, n, v).box]);
+  if (z) keep.push([z.x, z.y, z.x + z.w, z.y + z.h]);
+  for (const y of [-fs * 0.4, fs * 1.1]) {
+    for (const anchor of ['end', 'start']) {
+      const x = anchor === 'end' ? v.x + v.w - pad : v.x + pad;
+      const x0 = anchor === 'end' ? x - tw : x;
+      const box = [x0, y - fs * 0.8, x0 + tw, y + fs * 0.2];
+      if (box[1] < v.y || box[3] > v.y + v.h) continue;
+      if (keep.every(([k0, k1, k2, k3]) => !(k2 > box[0] && k0 < box[2] && k3 > box[1] && k1 < box[3]))) return { x, y, anchor, fs, box };
+    }
+  }
+  return null;
+}
+
 // The magnifier for a close pair (2026-11-23). In rounds 8-10 the two latitudes are often
 // a few pixels apart on the map, so the two lines draw as one and the map cannot show who
 // won. When the gap is under INSET_MIN of the map's height, a small box in a corner redraws
