@@ -159,6 +159,7 @@ function drawEnd() {
     : `${s === 1 ? 'First day of a streak' : `${s}-day streak`}. ${late ? 'Today\'s ten is ready.' : 'A new ten tomorrow.'}`;
   if (late) $('daily').hidden = false;
   $('share').hidden = game.practice;
+  $('share').textContent = shareWay() === 'sheet' ? 'Share result' : 'Copy result';
   drawRecord(score);
   const miss = game.practice ? null : L.missedDay(game.day, (k) => store.get('fn:' + k, []).length >= game.pairs.length);
   $('earlier').hidden = !miss;
@@ -215,8 +216,15 @@ function drawRecord(score) {
   }));
 }
 
+// Asked at the click, not once at load: a convertible can change its pointer mid-session.
+const shareWay = () => L.shareWay(typeof navigator.share === 'function', matchMedia('(pointer: coarse)').matches);
 async function share() {
   const text = L.shareText(game.day, marks()) + '\n' + L.shareUrl(game.day);
+  if (shareWay() === 'sheet') {
+    // the link rides inside text, not as `url`: some targets print a separate url twice
+    try { await navigator.share({ text }); $('copied').textContent = ''; return; }
+    catch (e) { if (e.name === 'AbortError') return; }  // closed the sheet: nothing to say; any other failure copies instead
+  }
   try { await navigator.clipboard.writeText(text); $('copied').textContent = 'Copied.'; }
   catch { $('copied').textContent = text; }
 }

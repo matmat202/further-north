@@ -38,6 +38,10 @@ const dayOf = (u) => L.pastDay(new URL(u).searchParams.get('day'), '2026-11-13')
 eq('a shared link names its day', dayOf(L.shareUrl('2026-11-12')), '2026-11-12');
 eq('a shared link opened the same day plays today', L.pastDay(new URL(L.shareUrl('2026-11-12')).searchParams.get('day'), '2026-11-12'), null);
 ok('a shared link points at the site', L.shareUrl('2026-11-12').startsWith('https://matmat202.github.io/further-north/'));
+eq('a phone with a share sheet shares', L.shareWay(true, true), 'sheet');
+eq('a desktop with navigator.share still copies', L.shareWay(true, false), 'copy');
+eq('a phone without navigator.share copies', L.shareWay(false, true), 'copy');
+eq('neither copies', L.shareWay(false, false), 'copy');
 eq('streak counts back from today', L.streak(['2026-10-24', '2026-10-25', '2026-10-26'], '2026-10-26'), 3);
 eq('streak survives not having played yet today', L.streak(['2026-10-24', '2026-10-25'], '2026-10-26'), 2);
 eq('streak breaks on a gap', L.streak(['2026-10-23', '2026-10-25', '2026-10-26'], '2026-10-26'), 2);

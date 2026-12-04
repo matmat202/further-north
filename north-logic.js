@@ -151,6 +151,12 @@ export function shareText(day, marks) {
 export const SITE = 'https://matmat202.github.io/further-north/';
 export function shareUrl(day) { return `${SITE}?day=${day}`; }
 
+// How the result leaves the page. A phone gets its share sheet (Messages, WhatsApp), which is
+// where a daily score goes; there "Copy result" was copy, switch app, paste. A desktop browser
+// that has navigator.share too (Chrome on Windows and macOS) still copies: a share dialog is
+// a detour on a desktop, where the paste target is usually already open.
+export function shareWay(canShare, coarse) { return canShare && coarse ? 'sheet' : 'copy'; }
+
 // Consecutive days played, ending today or yesterday. `days` is a list of dayKeys.
 export function streak(days, today) {
   const have = new Set(days);
