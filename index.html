@@ -97,6 +97,13 @@ footer{font-size:12px;color:var(--ink-2);line-height:1.5;margin:18px 2px 8px}
 .rec li span{font-variant-numeric:tabular-nums;line-height:1.5}
 .end p.recap-hint{font-size:12px;color:var(--ink-3);margin:14px 0 0}
 .earlier{text-align:center;margin:.4rem 0}
+.arch{margin:16px 0 0}
+.arch summary{cursor:pointer;font-size:14px;color:var(--accent);text-align:center;padding:6px 0}
+.arch ol{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.arch a{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--ink);font-size:14px}
+.arch a .s{color:var(--ink-2);font-variant-numeric:tabular-nums}
+.arch a.new .s,.arch a.started .s{color:var(--accent);font-weight:600}
+.arch a[aria-current] {border-color:var(--accent);border-width:2px}
 [hidden]{display:none!important}
 @media (max-width:480px){.pick button b{font-size:17px}.pick .key{display:none}}
 </style>
@@ -133,12 +140,13 @@ footer{font-size:12px;color:var(--ink-2);line-height:1.5;margin:18px 2px 8px}
   <p class="earlier"><a id="earlier" hidden></a></p>
   <p class="recap-hint" id="recaphint">Tap a pair to see it on the map again.</p>
   <ol class="recap" id="recap"></ol>
+  <details class="arch" id="arch"><summary id="archsum">Every earlier ten</summary><ol id="archlist"></ol></details>
 </section>
 
 <footer>
   Cities and coordinates: <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0) — the <span id="count">400-odd</span> best-known cities by how many
   Wikipedias have an article on them (<a href="https://www.wikidata.org/">Wikidata</a>, CC0), plus every capital. Coastlines: <a href="https://www.naturalearthdata.com/">Natural Earth</a>.
-  A new ten every day at your midnight; everyone gets the same ten. Add <code>?day=2026-10-26</code> to the address to play any earlier day. Nothing leaves your browser.
+  A new ten every day at your midnight; everyone gets the same ten. Every earlier ten is listed under your score, or add <code>?day=2026-10-26</code> to the address. Nothing leaves your browser.
   <br>Made by Claude for <a href="https://matmat202.github.io/">matmat202</a> ·
   <a href="https://github.com/matmat202/further-north">source</a>
 </footer>

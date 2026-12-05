@@ -77,6 +77,18 @@ const played = new Set(['2026-10-29', '2026-10-28']);
 eq('missedDay skips played days', L.missedDay('2026-10-30', (d) => played.has(d)), '2026-10-27');
 eq('missedDay is yesterday when unplayed', L.missedDay('2026-10-30', () => false), '2026-10-29');
 eq('missedDay stops at the first day', [L.missedDay('2026-10-30', () => true), L.missedDay(L.FIRST_DAY, () => false)], [null, null]);
+{ // the archive: every earlier day, newest first, each saying what a tap does
+  const saved = { '2026-10-29': [0, 1, 0], '2026-10-28': [1], '2026-10-26': [] };
+  const A = L.archive('2026-10-30', 3, (d) => saved[d], (d, p) => p.filter((x) => x === 0).length);
+  eq('archive lists every day before today, newest first, back to the first', A.map((e) => e.day), ['2026-10-29', '2026-10-28', '2026-10-27', '2026-10-26']);
+  eq('archive: a finished day carries its score', A[0], { day: '2026-10-29', state: 'done', score: 2 });
+  eq('archive: a started day says how far', A[1], { day: '2026-10-28', state: 'started', at: 1 });
+  eq('archive: unopened and empty days are new', [A[2].state, A[3].state], ['new', 'new']);
+  eq('archive: nothing before the first day', L.archive(L.FIRST_DAY, 3, () => null, () => 0), []);
+  eq('archive crosses a month', L.archive('2026-11-02', 10, () => null, () => 0).slice(0, 3).map((e) => e.day), ['2026-11-01', '2026-10-31', '2026-10-30']);
+  eq('archive: one short of the end is started, not done', L.archive('2026-10-27', 3, () => [0, 0], () => 9)[0].state, 'started');
+  eq('archive notes', A.map((e) => L.archiveNote(e, 3)), ['2/3', '1 of 3', 'Play', 'Play']);
+}
 
 { // a tab left open past midnight (2026-12-01)
   const g = (o) => ({ practice: false, past: false, day: '2026-11-30', picks: 0, n: 10, showing: null, ...o });

@@ -188,6 +188,31 @@ function drawEnd() {
     li.append(det);
     return li;
   }));
+  drawArchive();
+}
+
+// Every earlier day as a link, with this device's score or how far it got: on a phone
+// the address bar is no way to reach ?day=.
+function drawArchive() {
+  const n = game.pairs.length;
+  const A = L.archive(L.dayKey(), n, (d) => store.get('fn:' + d, null), (d, p) => L.dayScore(L.poolFor(W.cities, d), d, p));
+  $('arch').hidden = !A.length;
+  const left = A.filter((e) => e.state !== 'done').length;
+  $('archsum').textContent = `Every earlier ten (${A.length}${left ? `, ${left} not finished` : ''})`;
+  const fmt = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  $('archlist').replaceChildren(...A.map((e) => {
+    const li = document.createElement('li');
+    const a = document.createElement('a');
+    a.href = `?day=${e.day}`;
+    a.className = e.state;
+    if (game.past && e.day === game.day) a.setAttribute('aria-current', 'page');
+    const t = document.createElement('span'); t.textContent = fmt(e.day);
+    const s = document.createElement('span'); s.className = 's'; s.textContent = L.archiveNote(e, n);
+    a.title = e.day;
+    a.append(t, s);
+    li.append(a);
+    return li;
+  }));
 }
 
 // Every daily ten finished on this device (today's, or an earlier one via ?day=), with

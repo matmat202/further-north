@@ -131,6 +131,23 @@ export function missedDay(from, done) {
   return null;
 }
 
+// Every day before `today` back to FIRST_DAY, newest first, for the archive on the end
+// screen. `picksOf(day)` gives that day's saved picks (or [] / null); `scoreOf(day, picks)`
+// scores a finished ten. Each entry says what tapping it means: replay a scored day,
+// finish a started one, or play one never opened.
+export function archive(today, n, picksOf, scoreOf) {
+  const out = [];
+  for (let d = prevDay(today); d >= FIRST_DAY; d = prevDay(d)) {
+    const p = picksOf(d) || [];
+    out.push(p.length >= n ? { day: d, state: 'done', score: scoreOf(d, p) }
+      : p.length > 0 ? { day: d, state: 'started', at: p.length } : { day: d, state: 'new' });
+  }
+  return out;
+}
+
+// What an archive entry says next to its date.
+export const archiveNote = (e, n) => e.state === 'done' ? `${e.score}/${n}` : e.state === 'started' ? `${e.at} of ${n}` : 'Play';
+
 // A page left open past midnight (a phone tab restored the next morning) still holds
 // yesterday's ten, labelled as today's. On return: 'switch' to today's ten when yesterday's
 // was untouched or already scored; 'finish' — let them end it — when a round is in hand;
