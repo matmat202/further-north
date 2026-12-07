@@ -104,6 +104,13 @@ eq('missedDay stops at the first day', [L.missedDay('2026-10-30', () => true), L
   eq('next ten: 90 s before rounds up, not down', L.untilText(L.msToNext(at(23, 58, 30))), 'in 2 min');
   eq('next ten: 61 min reads 1 h 1 min', L.untilText(61 * 60000), 'in 1 h 1 min');
   eq('next ten: 59 min 1 s reads 60 min as 1 h', L.untilText(59 * 60000 + 1000), 'in 1 h');
+
+  // The ms-per-minute divisor itself. Every case above uses a round number of seconds, so
+  // all of them survive 60000 -> 60001 (mutwatch, L209 DIFFERS, 2026-12-06): ceil only moves
+  // when ms is ONE ms past a whole minute, which is exactly where no test was looking.
+  eq('next ten: exactly one minute is still under a minute', L.untilText(60000), 'in under a minute');
+  eq('next ten: ONE ms past a minute rounds up', L.untilText(60001), 'in 2 min');
+  eq('next ten: ONE ms past an hour rounds up', L.untilText(3600001), 'in 1 h 1 min');
   eq('next ten: across a month and a year', [L.msToNext(new Date(2026, 11, 31, 23, 0)), L.msToNext(new Date(2026, 10, 30, 12, 0))], [3600000, 12 * 3600000]);
   // daylight saving, in a zone that has it whatever this machine's is: New York's 2027-03-14
   // is 23 h long and 2027-11-07 is 25 h. A fixed 24 h would be an hour out on both.
