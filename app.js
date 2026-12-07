@@ -154,9 +154,21 @@ function drawEnd() {
   $('endday').textContent = game.practice ? 'Practice ten' : `${game.past ? 'Earlier' : late ? 'Yesterday\'s' : 'Today\'s'} ten · ${game.day}`;
   $('score').textContent = `${score} / ${m.length}`;
   const s = L.streak(store.get('fn:days', []), game.day);
+  const run = `${s === 1 ? 'First day of a streak' : `${s}-day streak`}.`;
+  const next = () => `${run} A new ten ${L.untilText(L.msToNext(new Date()))}.`;
   $('streak').textContent = game.practice ? 'Practice rounds do not count toward your streak.'
     : game.past ? 'Earlier days do not count toward your streak.'
-    : `${s === 1 ? 'First day of a streak' : `${s}-day streak`}. ${late ? 'Today\'s ten is ready.' : 'A new ten tomorrow.'}`;
+    : late ? `${run} Today's ten is ready.` : next();
+  // The countdown ticks while it is on screen, rewriting that line only (a full redraw would
+  // close any pair the player has opened). Past midnight, one redraw says today's is ready.
+  clearInterval(drawEnd.tick);
+  if (!game.practice && !game.past && !late) {
+    const day = game.day;
+    drawEnd.tick = setInterval(() => {
+      if ($('end').hidden || game.day !== day) return clearInterval(drawEnd.tick);
+      if (L.dayKey() !== day) drawEnd(); else $('streak').textContent = next();
+    }, 5000);
+  }
   if (late) $('daily').hidden = false;
   $('share').hidden = game.practice;
   $('share').textContent = shareWay() === 'sheet' ? 'Share result' : 'Copy result';

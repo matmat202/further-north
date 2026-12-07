@@ -2,6 +2,7 @@
 // against facts read straight out of GeoNames. Exit 1 on any failure.
 //   test/plant.sh   # mutates a copy of the logic three ways; each must FAIL this suite
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const L = await import(process.env.LOGIC ? pathToFileURL(process.env.LOGIC).href : './north-logic.js');
 
@@ -93,7 +94,26 @@ eq('missedDay stops at the first day', [L.missedDay('2026-10-30', () => true), L
 { // a tab left open past midnight (2026-12-01)
   const g = (o) => ({ practice: false, past: false, day: '2026-11-30', picks: 0, n: 10, showing: null, ...o });
   const T = '2026-12-01';
-  eq('rollover: an untouched ten from yesterday switches', L.rollover(g({}), T), 'switch');
+  { // the end screen's countdown to the next ten
+  const at = (h, m, s = 0) => new Date(2026, 11, 6, h, m, s);
+  eq('next ten: from 20:48 is 3 h 12 min', L.untilText(L.msToNext(at(20, 48))), 'in 3 h 12 min');
+  eq('next ten: from just after midnight is nearly a day', L.untilText(L.msToNext(at(0, 0, 1))), 'in 24 h');
+  eq('next ten: on the hour reads whole hours', L.untilText(L.msToNext(at(21, 0))), 'in 3 h');
+  eq('next ten: under an hour drops the hours', L.untilText(L.msToNext(at(23, 15))), 'in 45 min');
+  eq('next ten: 30 s before midnight', L.untilText(L.msToNext(at(23, 59, 30))), 'in under a minute');
+  eq('next ten: 90 s before rounds up, not down', L.untilText(L.msToNext(at(23, 58, 30))), 'in 2 min');
+  eq('next ten: 61 min reads 1 h 1 min', L.untilText(61 * 60000), 'in 1 h 1 min');
+  eq('next ten: 59 min 1 s reads 60 min as 1 h', L.untilText(59 * 60000 + 1000), 'in 1 h');
+  eq('next ten: across a month and a year', [L.msToNext(new Date(2026, 11, 31, 23, 0)), L.msToNext(new Date(2026, 10, 30, 12, 0))], [3600000, 12 * 3600000]);
+  // daylight saving, in a zone that has it whatever this machine's is: New York's 2027-03-14
+  // is 23 h long and 2027-11-07 is 25 h. A fixed 24 h would be an hour out on both.
+  const mod = process.env.LOGIC ? pathToFileURL(process.env.LOGIC).href : new URL('./north-logic.js', import.meta.url).href;
+  const dst = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e',
+    `const L = await import(${JSON.stringify(mod)}); console.log(JSON.stringify([L.msToNext(new Date(2027, 2, 14, 0, 0)), L.msToNext(new Date(2027, 10, 7, 0, 0)), L.untilText(L.msToNext(new Date(2027, 2, 14, 1, 30)))]))`],
+    { env: { ...process.env, TZ: 'America/New_York' } }).toString());
+  eq('next ten: daylight saving days are 23 h and 25 h', dst, [23 * 3600000, 25 * 3600000, 'in 21 h 30 min']);
+}
+eq('rollover: an untouched ten from yesterday switches', L.rollover(g({}), T), 'switch');
   eq('rollover: a scored ten from yesterday switches', L.rollover(g({ picks: 10 }), T), 'switch');
   eq('rollover: a ten in progress is finished first', L.rollover(g({ picks: 4 }), T), 'finish');
   eq('rollover: one pick in is in progress', L.rollover(g({ picks: 1 }), T), 'finish');

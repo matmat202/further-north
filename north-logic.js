@@ -197,6 +197,21 @@ export function bestStreak(days) {
   return best;
 }
 
+// How long until the next ten: the player's next local midnight, built from the calendar
+// (not now + 24 h) so a day that gains or loses an hour to daylight saving is still right.
+export function msToNext(now) {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now;
+}
+
+// "in 3 h 12 min" for the end screen. Minutes round up, so it never reads "in 0 min" while
+// the ten is still a minute away, and never says it is here before it is.
+export function untilText(ms) {
+  const m = Math.ceil(ms / 60000);
+  if (m <= 1) return 'in under a minute';
+  const h = Math.floor(m / 60), r = m % 60;
+  return h === 0 ? `in ${r} min` : r === 0 ? `in ${h} h` : `in ${h} h ${r} min`;
+}
+
 export function nextDay(key) {
   const d = new Date(key + 'T12:00:00');
   d.setDate(d.getDate() + 1);
