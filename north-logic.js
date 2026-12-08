@@ -148,6 +148,21 @@ export function archive(today, n, picksOf, scoreOf) {
 // What an archive entry says next to its date.
 export const archiveNote = (e, n) => e.state === 'done' ? `${e.score}/${n}` : e.state === 'started' ? `${e.at} of ${n}` : 'Play';
 
+// The archive cut into calendar months, newest first, each with how many of its days are
+// finished: by December the list is forty tiles of "Play", and a month heading is what
+// makes it something to scan. `month` is 'YYYY-MM'; entries keep the archive's order.
+export function archiveMonths(A) {
+  const out = [];
+  for (const e of A) {
+    const month = e.day.slice(0, 7);
+    if (!out.length || out[out.length - 1].month !== month) out.push({ month, entries: [], done: 0 });
+    const g = out[out.length - 1];
+    g.entries.push(e);
+    if (e.state === 'done') g.done++;
+  }
+  return out;
+}
+
 // A page left open past midnight (a phone tab restored the next morning) still holds
 // yesterday's ten, labelled as today's. On return: 'switch' to today's ten when yesterday's
 // was untouched or already scored; 'finish' — let them end it — when a round is in hand;

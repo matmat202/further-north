@@ -89,6 +89,13 @@ eq('missedDay stops at the first day', [L.missedDay('2026-10-30', () => true), L
   eq('archive crosses a month', L.archive('2026-11-02', 10, () => null, () => 0).slice(0, 3).map((e) => e.day), ['2026-11-01', '2026-10-31', '2026-10-30']);
   eq('archive: one short of the end is started, not done', L.archive('2026-10-27', 3, () => [0, 0], () => 9)[0].state, 'started');
   eq('archive notes', A.map((e) => L.archiveNote(e, 3)), ['2/3', '1 of 3', 'Play', 'Play']);
+  // months: a month boundary inside the list, done counted per month, started is not done
+  const M = L.archiveMonths(L.archive('2026-11-03', 3, (d) => ({ '2026-11-02': [0, 0, 0], '2026-11-01': [0], '2026-10-31': [0, 0, 0], '2026-10-30': [0, 0, 0] })[d], () => 1));
+  eq('archive months: newest first, cut at the 1st', M.map((g) => [g.month, g.entries.length]), [['2026-11', 2], ['2026-10', 6]]);
+  eq('archive months: finished days counted per month, started ones not', M.map((g) => g.done), [1, 2]);
+  eq('archive months: entries keep their order and day', M[1].entries.slice(0, 2).map((e) => e.day), ['2026-10-31', '2026-10-30']);
+  eq('archive months: one month stays one group', L.archiveMonths(L.archive('2026-10-29', 3, () => null, () => 0)).map((g) => g.month), ['2026-10']);
+  eq('archive months: an empty archive has no months', L.archiveMonths([]), []);
 }
 
 { // a tab left open past midnight (2026-12-01)
