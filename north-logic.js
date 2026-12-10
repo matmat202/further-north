@@ -151,11 +151,14 @@ export const archiveNote = (e, n) => e.state === 'done' ? `${e.score}/${n}` : e.
 // The archive cut into calendar months, newest first, each with how many of its days are
 // finished: by December the list is forty tiles of "Play", and a month heading is what
 // makes it something to scan. `month` is 'YYYY-MM'; entries keep the archive's order.
-export function archiveMonths(A) {
+// Only the newest month, and the month of `current` (the earlier day being played), start
+// `open`: the list grows by thirty tiles a month, and a phone should not scroll past last
+// spring to reach this week.
+export function archiveMonths(A, current = null) {
   const out = [];
   for (const e of A) {
     const month = e.day.slice(0, 7);
-    if (!out.length || out[out.length - 1].month !== month) out.push({ month, entries: [], done: 0 });
+    if (!out.length || out[out.length - 1].month !== month) out.push({ month, entries: [], done: 0, open: !out.length || month === (current || '').slice(0, 7) });
     const g = out[out.length - 1];
     g.entries.push(e);
     if (e.state === 'done') g.done++;

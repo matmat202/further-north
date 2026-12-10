@@ -96,6 +96,11 @@ eq('missedDay stops at the first day', [L.missedDay('2026-10-30', () => true), L
   eq('archive months: entries keep their order and day', M[1].entries.slice(0, 2).map((e) => e.day), ['2026-10-31', '2026-10-30']);
   eq('archive months: one month stays one group', L.archiveMonths(L.archive('2026-10-29', 3, () => null, () => 0)).map((g) => g.month), ['2026-10']);
   eq('archive months: an empty archive has no months', L.archiveMonths([]), []);
+  // which months start open: the newest, and the one holding the day being played
+  const O = L.archiveMonths(L.archive('2026-12-02', 3, () => null, () => 0), '2026-10-28');
+  eq('archive months: newest and current month open, the rest folded', O.map((g) => [g.month, g.open]), [['2026-12', true], ['2026-11', false], ['2026-10', true]]);
+  eq('archive months: no current day opens only the newest', L.archiveMonths(L.archive('2026-12-02', 3, () => null, () => 0)).map((g) => g.open), [true, false, false]);
+  eq('archive months: a current day in the newest month opens nothing else', L.archiveMonths(L.archive('2026-12-02', 3, () => null, () => 0), '2026-12-01').map((g) => g.open), [true, false, false]);
 }
 
 { // a tab left open past midnight (2026-12-01)

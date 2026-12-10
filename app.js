@@ -213,7 +213,16 @@ function drawArchive() {
   $('archsum').textContent = `Every earlier ten (${A.length}${left ? `, ${left} not finished` : ''})`;
   const fmt = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
   const mon = (m) => new Date(m + '-15T12:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-  $('archlist').replaceChildren(...L.archiveMonths(A).flatMap((g) => [monthHead(g, mon), ...g.entries.map(tile)]));
+  $('archlist').replaceChildren(...L.archiveMonths(A, game.past ? game.day : null).map((g) => month(g)));
+  function month(g) {
+    const det = document.createElement('details');
+    det.className = 'mg';
+    det.open = g.open;
+    const ol = document.createElement('ol');
+    ol.append(...g.entries.map(tile));
+    det.append(monthHead(g, mon), ol);
+    return det;
+  }
   function tile(e) {
     const li = document.createElement('li');
     const a = document.createElement('a');
@@ -229,11 +238,10 @@ function drawArchive() {
   }
 }
 
-// A full-width row naming the month and how much of it this device has finished.
+// A month's heading, tapped to fold it: the month and how much of it this device has finished.
 function monthHead(g, mon) {
-  const li = document.createElement('li');
+  const li = document.createElement('summary');
   li.className = 'mo';
-  li.setAttribute('role', 'presentation');
   const t = document.createElement('span'); t.textContent = mon(g.month);
   const s = document.createElement('span'); s.className = 's'; s.textContent = `${g.done} of ${g.entries.length} finished`;
   li.append(t, s);

@@ -99,13 +99,17 @@ footer{font-size:12px;color:var(--ink-2);line-height:1.5;margin:18px 2px 8px}
 .earlier{text-align:center;margin:.4rem 0}
 .arch{margin:16px 0 0}
 .arch summary{cursor:pointer;font-size:14px;color:var(--accent);text-align:center;padding:6px 0}
+#archlist{margin:6px 0 0}
 .arch ol{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
 .arch a{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--ink);font-size:14px}
 .arch a .s{color:var(--ink-2);font-variant-numeric:tabular-nums}
 .arch a.new .s,.arch a.started .s{color:var(--accent);font-weight:600}
-.arch li.mo{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;margin:10px 2px 0;padding-bottom:3px;border-bottom:1px solid var(--line);font-size:14px;font-weight:600;color:var(--ink)}
-.arch li.mo:first-child{margin-top:0}
-.arch li.mo .s{font-weight:400;color:var(--ink-2);font-size:13px;font-variant-numeric:tabular-nums}
+.arch summary.mo{display:flex;justify-content:space-between;align-items:baseline;text-align:left;margin:10px 2px 0;padding:6px 0 3px;border-bottom:1px solid var(--line);font-size:14px;font-weight:600;color:var(--ink);list-style:none}
+.arch summary.mo::-webkit-details-marker{display:none}
+.arch summary.mo>span:first-child::before{content:'▸';display:inline-block;width:1.1em;color:var(--ink-2)}
+.arch details[open]>summary.mo>span:first-child::before{content:'▾'}
+.arch .mg:first-child summary.mo{margin-top:0}
+.arch summary.mo .s{font-weight:400;color:var(--ink-2);font-size:13px;font-variant-numeric:tabular-nums}
 .arch a[aria-current] {border-color:var(--accent);border-width:2px}
 [hidden]{display:none!important}
 @media (max-width:480px){.pick button b{font-size:17px}.pick .key{display:none}}
@@ -143,7 +147,7 @@ footer{font-size:12px;color:var(--ink-2);line-height:1.5;margin:18px 2px 8px}
   <p class="earlier"><a id="earlier" hidden></a></p>
   <p class="recap-hint" id="recaphint">Tap a pair to see it on the map again.</p>
   <ol class="recap" id="recap"></ol>
-  <details class="arch" id="arch"><summary id="archsum">Every earlier ten</summary><ol id="archlist"></ol></details>
+  <details class="arch" id="arch"><summary id="archsum">Every earlier ten</summary><div id="archlist"></div></details>
 </section>
 
 <footer>
