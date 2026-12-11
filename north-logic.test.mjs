@@ -31,6 +31,8 @@ eq('fits: outside the band', L.fits(A, B, [2, 3]), false);
 eq('latitudes format', [41.89, -33.87, 0].map(L.fmtLat), ['41.9°N', '33.9°S', '0.0°']);
 eq('gap in km rounds by size', [L.gapKm({ lat: 0 }, { lat: 0.05 }), L.gapKm({ lat: 0 }, { lat: 1.2 }), L.gapKm({ lat: 0 }, { lat: 20 })],
   ['6 km', '130 km', '2,200 km']);
+// 139 km: km/10 = 13.9 rounds UP, so a floor here would say 130 (bin/mutate's arith ops, 12-11)
+eq('gap in km rounds to nearest ten, not down', L.gapKm({ lat: 0 }, { lat: 1.25 }), '140 km');
 eq('verdict names north first', L.verdict(B, A), 'A is about 130 km further north than B.');
 eq('day key is the local date', L.dayKey(new Date(2026, 0, 5, 23, 59)), '2026-01-05');
 eq('share text', L.shareText('2026-10-26', [true, false, true]), 'Further North 2026-10-26: 2/3\n🟩🟥🟩');
@@ -58,6 +60,7 @@ eq('best streak counts a day once', L.bestStreak(['2026-10-26', '2026-10-26']), 
 eq('next day crosses a month', L.nextDay('2026-10-31'), '2026-11-01');
 eq('record: played, average to one place, distribution', L.record([9, 7, 9], 10),
   { played: 3, avg: 8.3, dist: [0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0] });
+eq('record: average rounds to nearest tenth, not down', L.record([8, 8, 7], 10).avg, 7.7);
 eq('record of nothing', L.record([], 3), { played: 0, avg: 0, dist: [0, 0, 0, 0] });
 {
   const toy = [['N', 'X', 50, 0, 1], ['S', 'Y', 10, 100, 1], ['M', 'Z', 30, -100, 1], ['Q', 'W', 20, 50, 1]];
@@ -383,6 +386,15 @@ const sha = async (days) => {
   ok('inset: a hair-breadth pair gets a magnifier', z !== null);
   // Rome/New York, 1.2° on a 126°-wide map, is 3 px apart at phone width: it gets one too
   ok('inset: Rome/New York (3 px apart on a phone) gets one', L.insetView(A, B) !== null);
+  // The map is centred on the two lines, so the box's half must not depend on the hemisphere:
+  // a close pair and its mirror across the equator both get the box in the lower half.
+  // `(-a.lat - b.lat) * 2` for `/ 2` sent only the southern one up top (12-11).
+  for (const [p, q] of [[{ lat: -33.87, lon: 151.21 }, { lat: -34.0, lon: 18.42 }], [{ lat: -20.1, lon: 57.5 }, { lat: -20.2, lon: -43.9 }]]) {
+    const m = (c) => ({ ...c, lat: -c.lat });
+    const vs = L.mapView(p, q), zs = L.insetView(p, q, vs), vn = L.mapView(m(p), m(q)), zn = L.insetView(m(p), m(q), vn);
+    ok(`inset: same half both sides of the equator (${p.lat})`, zs && zn && (zs.y > vs.y + vs.h / 2) === (zn.y > vn.y + vn.h / 2),
+      JSON.stringify([zs && zs.y, vs.y, zn && zn.y, vn.y]));
+  }
   ok('inset: none for a wide gap', L.insetView({ lat: 50, lon: 0 }, { lat: 35, lon: 60 }) === null);
   // When NO corner is clear the box still has to go somewhere, and `|| place(corners[0])`
   // says: back to the first preference. Nothing exercised that -- instrumenting the search
