@@ -246,13 +246,29 @@ export function record(scores, n = ROUNDS) {
   return { played, avg: Math.round(avg * 10) / 10, dist };
 }
 
-// How many of a finished day's picks were right; null if that day's ten is unfinished.
-export function dayScore(cities, day, picks) {
+// A finished day's ten as right/wrong per round, in order; null if that day is unfinished.
+export function dayMarks(cities, day, picks) {
   const P = pairsFor(cities, day);
   if (!picks || picks.length < P.length) return null;
   const C = cities.map(city);
-  return P.reduce((n, [i, j], k) => n + (isRight(C[i], C[j], picks[k]) ? 1 : 0), 0);
+  return P.map(([i, j], k) => isRight(C[i], C[j], picks[k]));
 }
+
+// How many of a finished day's picks were right; null if that day's ten is unfinished.
+export function dayScore(cities, day, picks) {
+  const m = dayMarks(cities, day, picks);
+  return m && m.filter(Boolean).length;
+}
+
+// Where a player's eye runs out: for each round k, how many finished tens got it right
+// out of how many reached it. `marks` is a list of dayMarks() results.
+export function byRound(marks, n = ROUNDS) {
+  const out = Array.from({ length: n }, () => ({ right: 0, of: 0 }));
+  for (const m of marks) m.forEach((ok, k) => { if (k < n) { out[k].of++; if (ok) out[k].right++; } });
+  return out;
+}
+// Shown once a player has this many finished tens: below it one miss moves a round by 50%.
+export const BY_ROUND_MIN = 3;
 
 // Map position in the land path's viewBox (-180 -90 360 180).
 export const xy = (c) => [c.lon, -c.lat];

@@ -69,7 +69,19 @@ eq('record of nothing', L.record([], 3), { played: 0, avg: 0, dist: [0, 0, 0, 0]
   eq('day score: all right', L.dayScore(toy, 'd', right.slice()).valueOf(), P.length);
   eq('day score: one wrong', L.dayScore(toy, 'd', right.map((r, k) => (k ? r : 1 - r))), P.length - 1);
   eq('day score: unfinished is null', L.dayScore(toy, 'd', right.slice(0, -1)), null);
+  eq('day score: all wrong is 0, not null', L.dayScore(toy, 'd', right.map((r) => 1 - r)), 0);
+  eq('day marks: in round order', L.dayMarks(toy, 'd', right.map((r, k) => (k ? r : 1 - r))), [false, true]);
+  eq('day marks: unfinished is null', L.dayMarks(toy, 'd', right.slice(0, -1)), null);
 }
+eq('by round: right of reached, per round',
+  L.byRound([[true, false, true], [true, true, false], [false, false, true]], 3),
+  [{ right: 2, of: 3 }, { right: 1, of: 3 }, { right: 2, of: 3 }]);
+eq('by round: a shorter day counts only the rounds it had', L.byRound([[true, true], [true]], 2),
+  [{ right: 2, of: 2 }, { right: 1, of: 1 }]);
+eq('by round: rounds past n are not counted', L.byRound([[true, true, true]], 2),
+  [{ right: 1, of: 1 }, { right: 1, of: 1 }]);
+eq('by round of nothing', L.byRound([], 2), [{ right: 0, of: 0 }, { right: 0, of: 0 }]);
+eq('by round: rows are separate objects', (() => { const b = L.byRound([[true]], 3); return b[1]; })(), { right: 0, of: 0 });
 // --- earlier days (?day=) ----------------------------------------------------------------
 eq('prevDay crosses a month', [L.prevDay('2026-11-01'), L.prevDay('2027-01-01')], ['2026-10-31', '2026-12-31']);
 eq('pastDay takes an earlier real day', L.pastDay('2026-10-27', '2026-10-30'), '2026-10-27');

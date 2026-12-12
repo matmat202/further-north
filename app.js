@@ -253,10 +253,10 @@ function monthHead(g, mon) {
 function drawRecord(score) {
   $('rec').hidden = game.practice;
   if (game.practice) return;
-  const scores = [];
+  const scores = [], marks = [];
   for (let d = L.dayKey(); d >= L.FIRST_DAY; d = L.prevDay(d)) {
-    const s = L.dayScore(L.poolFor(W.cities, d), d, store.get('fn:' + d, null));
-    if (s != null) scores.push(s);
+    const m = L.dayMarks(L.poolFor(W.cities, d), d, store.get('fn:' + d, null));
+    if (m) { marks.push(m); scores.push(m.filter(Boolean).length); }
   }
   const r = L.record(scores, game.pairs.length);
   const best = L.bestStreak(store.get('fn:days', []));
@@ -270,6 +270,19 @@ function drawRecord(score) {
     const bar = document.createElement('i'); bar.style.height = `${(c / top) * 70}%`;
     const n = document.createElement('span'); n.textContent = String(s);
     li.append(bar, n);
+    return li;
+  }));
+  // Right, by round: where the eye runs out. Hidden until a few tens make it more than noise.
+  const R = L.byRound(marks, game.pairs.length);
+  $('byround').hidden = r.played < L.BY_ROUND_MIN;
+  $('rounds').replaceChildren(...R.map(({ right, of }, k) => {
+    const li = document.createElement('li'), pct = of ? Math.round((100 * right) / of) : 0;
+    li.style.setProperty('--p', String(pct / 100));
+    li.title = `Round ${k + 1}: right in ${right} of ${of}`;
+    li.setAttribute('aria-label', li.title);
+    const v = document.createElement('b'); v.textContent = `${pct}`;
+    const n = document.createElement('span'); n.textContent = String(k + 1);
+    li.append(v, n);
     return li;
   }));
 }
