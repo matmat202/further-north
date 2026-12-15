@@ -81,6 +81,10 @@ eq('by round: a shorter day counts only the rounds it had', L.byRound([[true, tr
 eq('by round: rounds past n are not counted', L.byRound([[true, true, true]], 2),
   [{ right: 1, of: 1 }, { right: 1, of: 1 }]);
 eq('by round of nothing', L.byRound([], 2), [{ right: 0, of: 0 }, { right: 0, of: 0 }]);
+// BY_ROUND_MIN's own rule: the FIRST count of finished tens at which one miss moves a round by
+// less than 50%. 4 hid the table for a day it already read fine (mutwatch L271, 12-14).
+ok('by round: shown from the first count where one miss moves under 50%',
+  1 / L.BY_ROUND_MIN < 0.5 && 1 / (L.BY_ROUND_MIN - 1) >= 0.5, String(L.BY_ROUND_MIN));
 eq('by round: rows are separate objects', (() => { const b = L.byRound([[true]], 3); return b[1]; })(), { right: 0, of: 0 });
 // --- earlier days (?day=) ----------------------------------------------------------------
 eq('prevDay crosses a month', [L.prevDay('2026-11-01'), L.prevDay('2027-01-01')], ['2026-10-31', '2026-12-31']);
@@ -406,6 +410,15 @@ const sha = async (days) => {
     const vs = L.mapView(p, q), zs = L.insetView(p, q, vs), vn = L.mapView(m(p), m(q)), zn = L.insetView(m(p), m(q), vn);
     ok(`inset: same half both sides of the equator (${p.lat})`, zs && zn && (zs.y > vs.y + vs.h / 2) === (zn.y > vn.y + vn.h / 2),
       JSON.stringify([zs && zs.y, vs.y, zn && zn.y, vn.y]));
+  }
+  // When mapView's clamp pushes the lines off-centre, the box goes to the OTHER half. Buenos
+  // Aires/Perth (shipped) frames them 1.8° below centre, so the box goes up top; `v.h * 2`
+  // for `v.h / 2` in `top` sent it down onto their half -- 1,276 shipped pairs moved (12-14).
+  for (const [p, q] of [[{ name: 'Buenos Aires', lat: -34.61, lon: -58.38 }, { name: 'Perth', lat: -31.95, lon: 115.86 }],
+    [{ name: 'Montevideo', lat: -34.9, lon: -56.19 }, { name: 'Perth', lat: -31.95, lon: 115.86 }]]) {
+    const vc = L.mapView(p, q), zc = L.insetView(p, q, vc), mid = -(p.lat + q.lat) / 2;
+    ok(`inset: lines below centre (${p.name}/${q.name}) put the box up top`,
+      mid > vc.y + vc.h / 2 + 1 && zc && zc.y + zc.h / 2 < vc.y + vc.h / 2, JSON.stringify([mid, vc.y, vc.h, zc && zc.y]));
   }
   ok('inset: none for a wide gap', L.insetView({ lat: 50, lon: 0 }, { lat: 35, lon: 60 }) === null);
   // When NO corner is clear the box still has to go somewhere, and `|| place(corners[0])`
